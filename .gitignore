@@ -6,3 +6,8 @@ dist
 *.log
 qa-*.png
 .edge-profile*
+
+# Source resume variants stay local; the public download lives in public/.
+/Tejas_More_Business_Central_Developer_Resume.pdf
+/Tejas_More_Software_Developer_Resume.pdf
+/Tejas_More_Software_Developer_Resume_Old.pdf

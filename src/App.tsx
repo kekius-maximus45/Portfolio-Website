@@ -1,43 +1,48 @@
 import {
+  Activity,
   ArrowUpRight,
   Award,
-  BadgeCheck,
+  BarChart3,
   Bot,
-  Briefcase,
-  Cloud,
+  Boxes,
+  BriefcaseBusiness,
+  ChevronRight,
+  CloudCog,
   Code2,
-  Cpu,
   Database,
   Download,
   ExternalLink,
   Github,
+  GitPullRequest,
   GraduationCap,
+  Infinity as InfinityIcon,
   Linkedin,
+  Layers3,
   Mail,
-  Newspaper,
-  PackageCheck,
-  PlaySquare,
+  Menu,
+  Orbit,
   Rocket,
-  Satellite,
-  Server,
   ShieldCheck,
-  Trophy,
-  Workflow,
+  ShoppingBag,
+  Sparkles,
+  TestTube2,
+  X,
   Zap,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
   achievements,
-  certificateLink,
   education,
   experience,
   heroStats,
+  openSource,
   profile,
   projects,
   skillGroups,
   socialLinks,
   type Project,
+  type ProjectCategory,
   type SkillGroup,
 } from './content/portfolio';
 
@@ -45,189 +50,145 @@ const navItems = [
   { href: '#projects', label: 'Projects' },
   { href: '#skills', label: 'Skills' },
   { href: '#experience', label: 'Experience' },
-  { href: '#education', label: 'Education' },
+  { href: '#opensource', label: 'Open source' },
   { href: '#contact', label: 'Contact' },
 ];
 
 const projectIcons: Record<Project['icon'], LucideIcon> = {
-  bot: Bot,
-  commerce: PackageCheck,
-  api: Workflow,
-  security: BadgeCheck,
-  blog: Newspaper,
-  media: PlaySquare,
+  monitor: Activity,
+  ledger: ShieldCheck,
+  deploy: Rocket,
+  copilot: Sparkles,
+  review: Bot,
+  commerce: ShoppingBag,
+  dashboard: BarChart3,
 };
 
 const skillIcons: Record<SkillGroup['icon'], LucideIcon> = {
-  server: Server,
-  frontend: Code2,
+  fullstack: Layers3,
+  java: Code2,
+  enterprise: Boxes,
   data: Database,
-  devops: Cloud,
-  fundamentals: Cpu,
+  devops: CloudCog,
+  testing: TestTube2,
 };
 
-const orbitPositions = [
-  { left: '50%', top: '6%', depth: '14px' },
-  { left: '85%', top: '23%', depth: '18px' },
-  { left: '86%', top: '69%', depth: '11px' },
-  { left: '50%', top: '94%', depth: '16px' },
-  { left: '14%', top: '69%', depth: '10px' },
-  { left: '15%', top: '23%', depth: '17px' },
-];
+const projectFilters: Array<'All' | ProjectCategory> = ['All', 'Full Stack', 'Java', 'Enterprise', 'AI'];
+type ProjectFilter = 'All' | ProjectCategory;
 
 function App() {
-  const [activeProjectId, setActiveProjectId] = useState(projects[0].id);
-  const [pointer, setPointer] = useState({ x: 0, y: 0 });
-
-  const activeProject = useMemo(
-    () => projects.find((project) => project.id === activeProjectId) ?? projects[0],
-    [activeProjectId],
-  );
+  const [activeSection, setActiveSection] = useState('top');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [projectFilter, setProjectFilter] = useState<ProjectFilter>('All');
 
   useEffect(() => {
-    const targetId = window.location.hash.slice(1);
-    if (!targetId) {
-      return;
-    }
-
-    const scrollToHashTarget = () => {
-      const target = document.getElementById(targetId);
-      if (!target) {
-        return;
-      }
-
-      const headerHeight = document.querySelector('.site-header')?.getBoundingClientRect().height ?? 0;
-      const top = Math.max(0, target.getBoundingClientRect().top + window.scrollY - headerHeight - 12);
-      const previousScrollBehavior = document.documentElement.style.scrollBehavior;
-      document.documentElement.style.scrollBehavior = 'auto';
-      window.scrollTo({ top, behavior: 'auto' });
-      document.documentElement.style.scrollBehavior = previousScrollBehavior;
+    const handlePointerMove = (event: globalThis.PointerEvent) => {
+      document.documentElement.style.setProperty('--cursor-x', `${event.clientX}px`);
+      document.documentElement.style.setProperty('--cursor-y', `${event.clientY}px`);
     };
 
-    window.requestAnimationFrame(scrollToHashTarget);
-    const timeoutId = window.setTimeout(scrollToHashTarget, 450);
-
-    return () => window.clearTimeout(timeoutId);
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    return () => window.removeEventListener('pointermove', handlePointerMove);
   }, []);
 
-  const handleOrbitMove = (event: PointerEvent<HTMLDivElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    setPointer({
-      x: ((event.clientX - rect.left) / rect.width - 0.5) * 2,
-      y: ((event.clientY - rect.top) / rect.height - 0.5) * 2,
-    });
-  };
+  useEffect(() => {
+    const sectionIds = ['top', ...navItems.map((item) => item.href.slice(1))];
+    const sections = sectionIds
+      .map((id) => document.getElementById(id))
+      .filter((section): section is HTMLElement => Boolean(section));
 
-  const orbitStyle = {
-    '--mx': pointer.x.toFixed(3),
-    '--my': pointer.y.toFixed(3),
-  } as CSSProperties;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (visible?.target.id) {
+          setActiveSection(visible.target.id);
+        }
+      },
+      { rootMargin: '-24% 0px -62%', threshold: [0, 0.15, 0.4] },
+    );
+
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, []);
+
+  const filteredProjects = useMemo(
+    () =>
+      projectFilter === 'All'
+        ? projects
+        : projects.filter((project) => project.categories.includes(projectFilter)),
+    [projectFilter],
+  );
 
   return (
-    <div className="space-app">
-      <div className="starfield" aria-hidden="true" />
-      <Header />
+    <div className="anime-app">
+      <div className="ambient-grid" aria-hidden="true" />
+      <div className="cursor-aura" aria-hidden="true" />
+      <Header
+        activeSection={activeSection}
+        menuOpen={menuOpen}
+        setMenuOpen={setMenuOpen}
+      />
+
       <main>
         <Hero />
-        <section id="projects" className="page-section">
+
+        <section id="projects" className="page-section project-section">
           <div className="section-inner">
             <SectionHeading
-              eyebrow="Selected missions"
-              title="Project systems with real engineering surfaces."
-              copy="A curated orbit of pinned public projects from the GitHub profile, focused on backend systems, practical web apps, and product-facing interfaces."
+              number="01"
+              eyebrow="Selected systems"
+              title="Engineering with measurable impact."
+              copy="Production-minded products across MERN, Java, enterprise automation, and applied AI. Choose a domain to isolate the signal."
             />
-            <div className="project-deck">
-              <div
-                className="orbit-shell hidden xl:block"
-                style={orbitStyle}
-                onPointerMove={handleOrbitMove}
-                onPointerLeave={() => setPointer({ x: 0, y: 0 })}
-              >
-                <div className="orbit-stage" aria-label="Interactive project orbit">
-                  <div className="orbit-ring orbit-ring-a" />
-                  <div className="orbit-ring orbit-ring-b" />
-                  <div className="orbit-ring orbit-ring-c" />
-                  <div className="orbit-core">
-                    <Satellite aria-hidden="true" />
-                    <span>Project Orbit</span>
-                    <strong>{activeProject.shortTitle}</strong>
-                  </div>
-                  {projects.map((project, index) => {
-                    const Icon = projectIcons[project.icon];
-                    const position = orbitPositions[index];
-                    return (
-                      <button
-                        key={project.id}
-                        className={`orbit-node ${project.id === activeProjectId ? 'is-active' : ''}`}
-                        style={
-                          {
-                            left: position.left,
-                            top: position.top,
-                            '--depth': position.depth,
-                          } as CSSProperties
-                        }
-                        type="button"
-                        aria-pressed={project.id === activeProjectId}
-                        onClick={() => setActiveProjectId(project.id)}
-                      >
-                        <Icon aria-hidden="true" />
-                        <span>{project.shortTitle}</span>
-                        <small>{project.signal}</small>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
 
-              <div className="mission-log xl:hidden">
-                {projects.map((project) => {
-                  const Icon = projectIcons[project.icon];
-                  return (
-                    <article
-                      key={project.id}
-                      className={`mission-log-card ${project.id === activeProjectId ? 'is-active' : ''}`}
-                      tabIndex={0}
-                      onFocus={() => setActiveProjectId(project.id)}
-                      onMouseEnter={() => setActiveProjectId(project.id)}
-                    >
-                      <div className="mission-log-icon">
-                        <Icon aria-hidden="true" />
-                      </div>
-                      <div>
-                        <p>{project.signal}</p>
-                        <h3>{project.title}</h3>
-                        <span>{project.summary}</span>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
+            <div className="project-toolbar" aria-label="Filter projects">
+              {projectFilters.map((filter) => (
+                <button
+                  key={filter}
+                  type="button"
+                  className={projectFilter === filter ? 'is-active' : ''}
+                  aria-pressed={projectFilter === filter}
+                  onClick={() => setProjectFilter(filter)}
+                >
+                  <span>{filter}</span>
+                  <small>
+                    {filter === 'All'
+                      ? projects.length
+                      : projects.filter((project) => project.categories.includes(filter)).length}
+                  </small>
+                </button>
+              ))}
+            </div>
 
-              <ProjectPanel project={activeProject} />
+            <div className="project-grid">
+              {filteredProjects.map((project, index) => (
+                <ProjectCard key={project.id} project={project} featured={projectFilter === 'All' && index < 2} />
+              ))}
             </div>
           </div>
         </section>
 
-        <section id="skills" className="page-section section-band">
+        <section id="skills" className="page-section skill-section">
           <div className="section-inner">
             <SectionHeading
-              eyebrow="Skills constellation"
-              title="Strongest around backend, real-time systems, and product delivery."
-              copy="The stack is deliberately practical: APIs, queues, databases, auth, React frontends, and containerized developer workflows."
+              number="02"
+              eyebrow="Technical arsenal"
+              title="Six layers. One reliable system."
+              copy="The stack spans full-stack product delivery, Java services, Business Central workflows, data infrastructure, DevOps, and engineering quality."
             />
-            <div className="skills-grid">
-              {skillGroups.map((group) => {
+            <div className="skill-grid">
+              {skillGroups.map((group, index) => {
                 const Icon = skillIcons[group.icon];
                 return (
-                  <article key={group.title} className="skill-card">
-                    <div className="skill-card-header">
-                      <Icon aria-hidden="true" />
-                      <h3>{group.title}</h3>
-                    </div>
-                    <div className="skill-cloud">
-                      {group.skills.map((skill) => (
-                        <span key={skill}>{skill}</span>
-                      ))}
+                  <article key={group.title} className="skill-card" style={{ '--skill-index': index } as CSSProperties}>
+                    <div className="skill-number">0{index + 1}</div>
+                    <div className="skill-icon"><Icon aria-hidden="true" /></div>
+                    <p>{group.kicker}</p>
+                    <h3>{group.title}</h3>
+                    <div className="skill-list">
+                      {group.skills.map((skill) => <span key={skill}>{skill}</span>)}
                     </div>
                   </article>
                 );
@@ -236,91 +197,134 @@ function App() {
           </div>
         </section>
 
-        <section id="experience" className="page-section">
+        <section id="experience" className="page-section experience-section">
           <div className="section-inner">
             <SectionHeading
-              eyebrow="Experience timeline"
-              title="Business Central automation and integration work in production context."
-              copy="Current work centers on backend automation, REST integrations, Docker-backed testing, and Microsoft Business Central extensions."
+              number="03"
+              eyebrow="Professional timeline"
+              title="Enterprise delivery under real constraints."
+              copy="Automation, integration, testing, and release engineering for systems used across UK client operations."
             />
-            <div className="timeline">
-              {experience.map((item) => (
-                <article key={`${item.company}-${item.role}`} className="timeline-item">
-                  <div className="timeline-marker" aria-hidden="true" />
-                  <div className="timeline-content">
-                    <div className="timeline-head">
-                      <div>
-                        <p>{item.period}</p>
-                        <h3>{item.role}</h3>
-                        <span>
-                          {item.company} · {item.location}
-                        </span>
-                      </div>
-                      <Briefcase aria-hidden="true" />
+
+            {experience.map((item) => (
+              <article key={`${item.company}-${item.role}`} className="experience-card">
+                <div className="experience-rail" aria-hidden="true">
+                  <span />
+                  <i />
+                </div>
+                <div className="experience-meta">
+                  <p>{item.period}</p>
+                  <span>{item.location}</span>
+                </div>
+                <div className="experience-content">
+                  <div className="experience-title">
+                    <div>
+                      <span>{item.company}</span>
+                      <h3>{item.role}</h3>
                     </div>
-                    <ul>
-                      {item.bullets.map((bullet) => (
-                        <li key={bullet}>{bullet}</li>
-                      ))}
-                    </ul>
+                    <BriefcaseBusiness aria-hidden="true" />
                   </div>
-                </article>
-              ))}
-            </div>
+                  <p className="experience-summary">{item.summary}</p>
+                  <ul>
+                    {item.bullets.map((bullet) => <li key={bullet}>{bullet}</li>)}
+                  </ul>
+                </div>
+              </article>
+            ))}
           </div>
         </section>
 
-        <section id="education" className="page-section section-band">
+        <section id="opensource" className="page-section open-source-section">
           <div className="section-inner">
             <SectionHeading
-              eyebrow="Education and achievements"
-              title="Engineering foundation backed by consistent problem solving."
-              copy="Formal electronics and telecommunications training, paired with daily algorithm practice and applied project work."
+              number="04"
+              eyebrow="Open-source signal"
+              title="Work accepted beyond my own repositories."
+              copy="Contributions are the clearest proof of navigating an unfamiliar codebase, responding to review, and shipping within another team's standards."
             />
-            <div className="education-grid">
-              <article className="education-panel">
+
+            <div className="contribution-layout">
+              <div className="contribution-grid">
+                {openSource.map((item, index) => (
+                  <article key={item.title} className="contribution-card">
+                    <GitPullRequest aria-hidden="true" />
+                    <span>0{index + 1}</span>
+                    <h3>{item.title}</h3>
+                    <p>{item.copy}</p>
+                  </article>
+                ))}
+              </div>
+
+              <aside className="education-card">
                 <GraduationCap aria-hidden="true" />
                 <p>{education.graduation}</p>
                 <h3>{education.degree}</h3>
                 <span>{education.school}</span>
                 <strong>CGPA {education.cgpa}</strong>
-              </article>
-              <article id="achievements" className="achievement-panel">
-                <Trophy aria-hidden="true" />
-                <h3>Achievements</h3>
                 <ul>
-                  {achievements.map((achievement) => (
-                    <li key={achievement}>{achievement}</li>
-                  ))}
+                  {achievements.map((achievement) => <li key={achievement}>{achievement}</li>)}
                 </ul>
-                <a href={certificateLink.href} className="inline-link">
+                <a href={socialLinks.certificates} target="_blank" rel="noreferrer">
                   <Award aria-hidden="true" />
-                  {certificateLink.label}
+                  View certificates
+                  <ArrowUpRight aria-hidden="true" />
                 </a>
-              </article>
+              </aside>
             </div>
           </div>
         </section>
 
         <Contact />
       </main>
+
+      <Footer />
     </div>
   );
 }
 
-function Header() {
+function Header({
+  activeSection,
+  menuOpen,
+  setMenuOpen,
+}: {
+  activeSection: string;
+  menuOpen: boolean;
+  setMenuOpen: (open: boolean) => void;
+}) {
   return (
     <header className="site-header">
-      <a href="#top" className="brand-mark" aria-label="Tejas More home">
-        <Rocket aria-hidden="true" />
-        <span>{profile.name}</span>
+      <a href="#top" className="brand" aria-label="Tejas More home" onClick={() => setMenuOpen(false)}>
+        <span className="brand-symbol"><InfinityIcon aria-hidden="true" /></span>
+        <span><strong>TEJAS</strong><small>MORE.DEV</small></span>
       </a>
-      <nav aria-label="Primary navigation">
-        {navItems.map((item) => (
-          <a key={item.href} href={item.href}>
-            {item.label}
-          </a>
-        ))}
+
+      <button
+        type="button"
+        className="menu-button"
+        aria-label={menuOpen ? 'Close navigation' : 'Open navigation'}
+        aria-expanded={menuOpen}
+        onClick={() => setMenuOpen(!menuOpen)}
+      >
+        {menuOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+      </button>
+
+      <nav className={menuOpen ? 'is-open' : ''} aria-label="Primary navigation">
+        {navItems.map((item) => {
+          const id = item.href.slice(1);
+          return (
+            <a
+              key={item.href}
+              href={item.href}
+              className={activeSection === id ? 'is-active' : ''}
+              onClick={() => setMenuOpen(false)}
+            >
+              {item.label}
+            </a>
+          );
+        })}
+        <a className="nav-contact" href={`mailto:${profile.email}`} onClick={() => setMenuOpen(false)}>
+          Let's talk <ArrowUpRight aria-hidden="true" />
+        </a>
       </nav>
     </header>
   );
@@ -328,99 +332,135 @@ function Header() {
 
 function Hero() {
   return (
-    <section id="top" className="hero-shell">
-      <div className="hero-content">
-        <p className="eyebrow">
-          <Zap aria-hidden="true" />
-          <span>{profile.focus}</span>
-        </p>
-        <h1>{profile.name}</h1>
-        <p className="hero-subtitle">
-          {profile.role} building scalable backend systems, real-time applications, and full-stack
-          web products with a practical systems mindset.
-        </p>
-        <div className="hero-actions" aria-label="Primary links">
-          <a className="action-button primary" href={`mailto:${profile.email}`}>
-            <Mail aria-hidden="true" />
-            Contact
-          </a>
-          <a className="action-button secondary" href={profile.resumePath} download>
-            <Download aria-hidden="true" />
-            Resume
-          </a>
-          <a className="action-button secondary" href={socialLinks.github} target="_blank" rel="noreferrer">
-            <Github aria-hidden="true" />
-            GitHub
-          </a>
+    <section id="top" className="hero-section">
+      <div className="hero-art" aria-hidden="true">
+        <img src="/assets/anime-energy-hero.webp" alt="" />
+        <div className="hero-art-vignette" />
+        <div className="energy-ring energy-ring-one" />
+        <div className="energy-ring energy-ring-two" />
+      </div>
+
+      <div className="hero-inner">
+        <div className="hero-copy">
+          <div className="status-pill">
+            <span />
+            System online
+            <i>// portfolio 2026</i>
+          </div>
+          <p className="hero-kicker">Full-stack products × backend systems × enterprise automation</p>
+          <h1>
+            I build systems<br />
+            <span>without limits.</span>
+          </h1>
+          <p className="hero-summary">
+            {profile.role} building MERN products, secure Java platforms, resilient integrations, and automated delivery flows that hold up in production.
+          </p>
+
+          <div className="hero-actions">
+            <a className="primary-button" href="#projects">
+              Explore my work <ChevronRight aria-hidden="true" />
+            </a>
+            <a
+              className="secondary-button"
+              href={profile.resumePath}
+              download="Tejas_More_Software_Developer_Resume.pdf"
+            >
+              <Download aria-hidden="true" /> Download Java resume
+            </a>
+          </div>
+
+          <div className="hero-socials" aria-label="Social profiles">
+            <span>CONNECT</span>
+            <a href={socialLinks.github} target="_blank" rel="noreferrer" aria-label="GitHub"><Github /></a>
+            <a href={socialLinks.linkedin} target="_blank" rel="noreferrer" aria-label="LinkedIn"><Linkedin /></a>
+            <a href={socialLinks.leetcode} target="_blank" rel="noreferrer" aria-label="LeetCode"><Code2 /></a>
+          </div>
         </div>
-        <div className="mission-strip" aria-label="Profile summary">
+
+        <div className="hero-character-label" aria-hidden="true">
+          <span>FIELD // 01</span>
+          <strong>INFINITE<br />BUILD MODE</strong>
+        </div>
+
+        <div className="hero-stats" aria-label="Career highlights">
           {heroStats.map((stat) => (
-            <div key={stat.label} className="mission-tile">
-              <span>{stat.label}</span>
+            <div key={stat.label}>
               <strong>{stat.value}</strong>
+              <span>{stat.label}</span>
             </div>
           ))}
         </div>
       </div>
-      <div className="hero-readout" aria-hidden="true">
-        <span>MISSION</span>
-        <strong>{profile.handle}</strong>
-        <small>Backend · Realtime · Full-stack</small>
+
+      <div className="scroll-signal" aria-hidden="true">
+        <span>Scroll to enter</span><i />
       </div>
     </section>
   );
 }
 
-function SectionHeading({ eyebrow, title, copy }: { eyebrow: string; title: string; copy: string }) {
+function SectionHeading({
+  number,
+  eyebrow,
+  title,
+  copy,
+}: {
+  number: string;
+  eyebrow: string;
+  title: string;
+  copy: string;
+}) {
   return (
     <div className="section-heading">
-      <p>{eyebrow}</p>
-      <h2>{title}</h2>
-      <span>{copy}</span>
+      <div className="section-index"><span>{number}</span><i /></div>
+      <div>
+        <p>{eyebrow}</p>
+        <h2>{title}</h2>
+        <span>{copy}</span>
+      </div>
     </div>
   );
 }
 
-function ProjectPanel({ project }: { project: Project }) {
+function ProjectCard({ project, featured }: { project: Project; featured: boolean }) {
   const Icon = projectIcons[project.icon];
-
   return (
-    <article className="active-project-panel" aria-live="polite">
-      <div className="active-project-top">
-        <div className="project-emblem">
-          <Icon aria-hidden="true" />
+    <article className={`project-card accent-${project.accent} ${featured ? 'is-featured' : ''}`}>
+      <div className="project-card-top">
+        <div className="project-icon"><Icon aria-hidden="true" /></div>
+        <div className="project-signal">
+          <span>{project.categories.join(' / ')}</span>
+          <i />
+          <small>{project.signal}</small>
         </div>
-        <div>
-          <p>{project.signal}</p>
-          <h3>{project.title}</h3>
-        </div>
+        <Orbit className="project-orbit" aria-hidden="true" />
       </div>
+
+      <h3>{project.title}</h3>
       <p className="project-summary">{project.summary}</p>
-      <div className="impact-line">
-        <ShieldCheck aria-hidden="true" />
-        <span>{project.impact}</span>
+
+      <div className="project-metrics">
+        {project.metrics.map((metric) => <span key={metric}>{metric}</span>)}
       </div>
-      <div className="stack-list" aria-label={`${project.title} stack`}>
-        {project.stack.map((item) => (
-          <span key={item}>{item}</span>
-        ))}
+
+      <div className="project-impact">
+        <Zap aria-hidden="true" />
+        <p>{project.impact}</p>
       </div>
-      <ul className="proof-list">
-        {project.proof.map((item) => (
-          <li key={item}>{item}</li>
-        ))}
-      </ul>
-      {project.link ? (
-        <a className="inline-link" href={project.link} target="_blank" rel="noreferrer">
-          {project.linkLabel ?? 'Open project'}
-          <ArrowUpRight aria-hidden="true" />
-        </a>
-      ) : (
-        <span className="private-note">
-          <ExternalLink aria-hidden="true" />
-          Link available on request
-        </span>
-      )}
+
+      <div className="project-stack">
+        {project.stack.map((item) => <span key={item}>{item}</span>)}
+      </div>
+
+      <div className="project-links">
+        {project.links.length ? project.links.map((link) => (
+          <a key={link.href} href={link.href} target="_blank" rel="noreferrer">
+            {link.label} <ArrowUpRight aria-hidden="true" />
+          </a>
+        )) : (
+          <span><ExternalLink aria-hidden="true" /> Private case study</span>
+        )}
+      </div>
     </article>
   );
 }
@@ -428,40 +468,33 @@ function ProjectPanel({ project }: { project: Project }) {
 function Contact() {
   return (
     <section id="contact" className="page-section contact-section">
-      <div className="section-inner">
-        <div className="contact-panel">
-          <div>
-            <p className="eyebrow">
-              <Satellite aria-hidden="true" />
-              <span>Contact dock</span>
-            </p>
-            <h2>Open to backend, platform, and full-stack engineering conversations.</h2>
-            <span>
-              Reach Tejas through email or the public engineering profiles below. Phone contact is
-              intentionally omitted from the public site.
-            </span>
-          </div>
-          <div className="contact-links">
-            <a href={`mailto:${profile.email}`}>
-              <Mail aria-hidden="true" />
-              Email
-            </a>
-            <a href={socialLinks.github} target="_blank" rel="noreferrer">
-              <Github aria-hidden="true" />
-              GitHub
-            </a>
-            <a href={socialLinks.linkedin} target="_blank" rel="noreferrer">
-              <Linkedin aria-hidden="true" />
-              LinkedIn
-            </a>
-            <a href={socialLinks.leetcode} target="_blank" rel="noreferrer">
-              <Code2 aria-hidden="true" />
-              LeetCode
-            </a>
-          </div>
+      <div className="contact-orbit" aria-hidden="true"><InfinityIcon /></div>
+      <div className="section-inner contact-inner">
+        <p><Sparkles aria-hidden="true" /> Open channel</p>
+        <h2>Have a difficult system<br />that needs a calm engineer?</h2>
+        <span>I'm open to backend, Java, platform, and Business Central opportunities.</span>
+        <div className="contact-actions">
+          <a className="primary-button" href={`mailto:${profile.email}`}>
+            <Mail aria-hidden="true" /> Start a conversation
+          </a>
+          <a className="secondary-button" href={socialLinks.linkedin} target="_blank" rel="noreferrer">
+            <Linkedin aria-hidden="true" /> LinkedIn
+          </a>
         </div>
       </div>
     </section>
+  );
+}
+
+function Footer() {
+  return (
+    <footer className="site-footer">
+      <div>
+        <InfinityIcon aria-hidden="true" />
+        <span>Designed and engineered by Tejas More.</span>
+      </div>
+      <a href="#top">Return to origin <ArrowUpRight aria-hidden="true" /></a>
+    </footer>
   );
 }
 
